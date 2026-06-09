@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lahza — AI Floor Monitoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink-navy: #0E1620;
+  --white: #FFFFFF;
+  --lahza-cyan: #34B6CF;
+  --cyan-ink: #0E7E98;
+  --amber: #E89923;
+  --amber-dk: #A76A12;
+  --green: #43C28A;
+  --green-dk: #2C8F64;
+  --panel: #F5F8FB;
+  --line: #E4E9EF;
+  --dim: #5B6672;
+  /* Dark surfaces */
+  --bg: #09111d;
+  --s1: #0e1929;
+  --s2: #132035;
+  --s3: #182640;
+  --border: rgba(255,255,255,0.07);
+  --text: #dde5f0;
+  --text-dim: #6a7f99;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:'IBM Plex Sans',system-ui,sans-serif;
+  background:var(--bg);color:var(--text);
+  height:100vh;display:flex;overflow:hidden;
+  font-size:14px;
+}
+
+/* ---- SIDEBAR ---- */
+.sidebar{
+  width:220px;min-width:220px;
+  background:var(--s1);
+  display:flex;flex-direction:column;
+  border-right:1px solid var(--border);
+}
+.logo{
+  display:flex;align-items:center;gap:10px;
+  padding:22px 20px 20px;
+  border-bottom:1px solid var(--border);
+}
+.logo-text{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:15px;font-weight:500;
+  letter-spacing:.16em;color:var(--white);
+}
+.logo-arabic{font-size:11px;color:var(--text-dim);margin-top:1px;}
+.nav{flex:1;display:flex;flex-direction:column;gap:2px;padding:14px 10px;}
+.nav-item{
+  display:flex;align-items:center;gap:9px;
+  padding:9px 12px;border-radius:8px;
+  cursor:pointer;font-size:13px;font-weight:500;
+  color:var(--text-dim);transition:all .15s;
+  position:relative;user-select:none;
+}
+.nav-item:hover{background:var(--s2);color:var(--text);}
+.nav-item.active{background:rgba(52,182,207,.1);color:var(--lahza-cyan);}
+.nav-item.active::before{
+  content:'';position:absolute;left:0;top:50%;
+  transform:translateY(-50%);
+  width:3px;height:18px;
+  background:var(--lahza-cyan);border-radius:0 2px 2px 0;
+}
+.nav-badge{
+  margin-left:auto;background:var(--amber);
+  color:#000;font-size:10px;font-weight:700;
+  padding:2px 6px;border-radius:10px;
+  font-family:'IBM Plex Mono',monospace;
+}
+.live-pill{
+  margin-left:auto;width:7px;height:7px;
+  border-radius:50%;background:var(--green);
+  animation:blink 2s ease-in-out infinite;
+}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+.sidebar-footer{
+  padding:14px 20px;border-top:1px solid var(--border);
+}
+.sidebar-tagline{font-size:11px;color:var(--text-dim);line-height:1.7;}
+.sidebar-tagline a{color:var(--lahza-cyan);text-decoration:none;}
+
+/* ---- MAIN ---- */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;
+  background:var(--s1);border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.topbar-title{
+  font-family:'Archivo',sans-serif;
+  font-size:17px;font-weight:700;color:var(--text);
+}
+.topbar-right{display:flex;align-items:center;gap:18px;}
+.live-ind{
+  display:flex;align-items:center;gap:6px;
+  font-family:'IBM Plex Mono',monospace;
+  font-size:10px;color:var(--green);
+  letter-spacing:.1em;text-transform:uppercase;
+}
+.clock{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:12px;color:var(--text-dim);
+}
+.content{flex:1;overflow-y:auto;padding:22px 28px;}
+
+/* ---- VIEWS ---- */
+.view{display:none;}
+.view.active{display:block;}
+
+/* ---- STATS ---- */
+.stats-row{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:14px;
+  margin-bottom:20px;
+}
+.stat-card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:12px;padding:16px 18px;
+}
+.stat-lbl{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:7px;
+}
+.stat-val{
+  font-family:'Archivo',sans-serif;
+  font-size:28px;font-weight:800;color:var(--text);line-height:1;
+}
+.stat-sub{font-size:11px;color:var(--text-dim);margin-top:4px;}
+
+/* ---- AGENT CARDS ---- */
+.agents-row{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:14px;margin-bottom:20px;
+}
+.agent-card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:12px;padding:18px;
+  position:relative;overflow:hidden;cursor:pointer;
+  transition:transform .15s,border-color .2s;
+}
+.agent-card:hover{transform:translateY(-2px);}
+.agent-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+}
+.agent-card.safety::before{background:var(--amber);}
+.agent-card.quality::before{background:var(--green);}
+.agent-card.operations::before{background:var(--lahza-cyan);}
+.agent-card:hover.safety{border-color:rgba(232,153,35,.25);}
+.agent-card:hover.quality{border-color:rgba(67,194,138,.25);}
+.agent-card:hover.operations{border-color:rgba(52,182,207,.25);}
+.agent-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;}
+.agent-icon{
+  width:38px;height:38px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;
+}
+.safety .agent-icon{background:rgba(232,153,35,.12);}
+.quality .agent-icon{background:rgba(67,194,138,.12);}
+.operations .agent-icon{background:rgba(52,182,207,.12);}
+.agent-status-badge{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  letter-spacing:.07em;text-transform:uppercase;
+  padding:3px 8px;border-radius:4px;
+  background:rgba(67,194,138,.12);color:var(--green);
+}
+.agent-name{
+  font-family:'Archivo',sans-serif;font-size:15px;font-weight:700;
+  margin-bottom:4px;
+}
+.agent-desc{font-size:12px;color:var(--text-dim);line-height:1.5;margin-bottom:14px;}
+.agent-nums{display:flex;gap:18px;}
+.agent-num-val{
+  font-family:'Archivo',sans-serif;font-size:22px;font-weight:800;
+}
+.safety .agent-num-val{color:var(--amber);}
+.quality .agent-num-val{color:var(--green);}
+.operations .agent-num-val{color:var(--lahza-cyan);}
+.agent-num-lbl{font-size:11px;color:var(--text-dim);}
+
+/* ---- BOTTOM GRID ---- */
+.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:12px;overflow:hidden;
+}
+.card-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;border-bottom:1px solid var(--border);
+}
+.card-title{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);
+}
+.card-link{font-size:12px;color:var(--lahza-cyan);cursor:pointer;}
+.card-link:hover{text-decoration:underline;}
+
+/* ---- ALERT FEED ---- */
+.alert-feed{padding:4px 0;max-height:260px;overflow-y:auto;}
+.alert-item{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:9px 16px;border-bottom:1px solid var(--border);
+  transition:background .15s;cursor:pointer;
+}
+.alert-item:last-child{border-bottom:none;}
+.alert-item:hover{background:var(--s2);}
+.alert-dot{
+  width:7px;height:7px;border-radius:50%;
+  margin-top:5px;flex-shrink:0;
+}
+.alert-item.safety .alert-dot{background:var(--amber);}
+.alert-item.quality .alert-dot{background:var(--green);}
+.alert-item.operations .alert-dot{background:var(--lahza-cyan);}
+.alert-body{flex:1;}
+.alert-text{font-size:12px;font-weight:500;color:var(--text);margin-bottom:2px;}
+.alert-meta{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);
+}
+.alert-tag{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  padding:2px 6px;border-radius:3px;font-weight:500;
+  text-transform:uppercase;letter-spacing:.04em;flex-shrink:0;
+}
+.alert-item.safety .alert-tag{background:rgba(232,153,35,.12);color:var(--amber);}
+.alert-item.quality .alert-tag{background:rgba(67,194,138,.12);color:var(--green);}
+.alert-item.operations .alert-tag{background:rgba(52,182,207,.12);color:var(--lahza-cyan);}
+@keyframes flashAmber{0%{background:rgba(232,153,35,.15);}100%{background:transparent;}}
+@keyframes flashGreen{0%{background:rgba(67,194,138,.15);}100%{background:transparent;}}
+@keyframes flashCyan{0%{background:rgba(52,182,207,.15);}100%{background:transparent;}}
+.alert-item.safety.new-alert{animation:flashAmber 1.2s ease;}
+.alert-item.quality.new-alert{animation:flashGreen 1.2s ease;}
+.alert-item.operations.new-alert{animation:flashCyan 1.2s ease;}
+
+/* ---- CAMERA GRID (dashboard) ---- */
+.cam-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;}
+.cam-thumb{
+  position:relative;aspect-ratio:16/9;
+  background:#060c16;border-radius:5px;overflow:hidden;cursor:pointer;
+}
+.cam-thumb canvas{width:100%;height:100%;display:block;}
+.cam-lbl{
+  position:absolute;bottom:5px;left:5px;
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  color:rgba(255,255,255,.7);background:rgba(0,0,0,.55);
+  padding:2px 6px;border-radius:3px;letter-spacing:.04em;
+}
+.cam-live-tag{
+  position:absolute;top:5px;right:5px;
+  display:flex;align-items:center;gap:4px;
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  color:var(--green);background:rgba(0,0,0,.55);
+  padding:2px 6px;border-radius:3px;
+}
+
+/* ---- MONITOR VIEW ---- */
+.monitor-layout{
+  display:grid;grid-template-columns:1fr 290px;
+  gap:14px;height:calc(100vh - 118px);
+}
+.monitor-left{display:flex;flex-direction:column;gap:10px;}
+.main-cam-wrap{
+  flex:1;background:#04090f;border-radius:12px;
+  overflow:hidden;position:relative;
+}
+.main-cam-wrap canvas{width:100%;height:100%;display:block;}
+.cam-hud{
+  position:absolute;top:12px;left:12px;right:12px;
+  display:flex;align-items:flex-start;justify-content:space-between;
+  pointer-events:none;
+}
+.cam-hud-tag{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;
+  color:rgba(255,255,255,.8);background:rgba(0,0,0,.55);
+  padding:4px 10px;border-radius:4px;
+  border:1px solid rgba(255,255,255,.08);
+}
+.cam-row{display:flex;gap:8px;}
+.cam-mini{
+  flex:1;aspect-ratio:16/9;background:#04090f;
+  border-radius:8px;overflow:hidden;position:relative;
+  cursor:pointer;border:2px solid transparent;transition:border-color .2s;
+}
+.cam-mini.selected{border-color:var(--lahza-cyan);}
+.cam-mini canvas{width:100%;height:100%;display:block;}
+.cam-mini-lbl{
+  position:absolute;bottom:3px;left:3px;
+  font-family:'IBM Plex Mono',monospace;font-size:8px;
+  color:rgba(255,255,255,.6);background:rgba(0,0,0,.55);
+  padding:1px 5px;border-radius:2px;
+}
+.monitor-right{display:flex;flex-direction:column;gap:14px;overflow-y:auto;}
+.monitor-rules-list{padding:0;}
+.monitor-rule-item{
+  display:flex;align-items:flex-start;gap:9px;
+  padding:10px 14px;border-bottom:1px solid var(--border);
+}
+.monitor-rule-item:last-child{border-bottom:none;}
+.mri-dot{
+  width:7px;height:7px;border-radius:50%;margin-top:4px;flex-shrink:0;
+}
+.monitor-rule-item.safety .mri-dot{background:var(--amber);}
+.monitor-rule-item.quality .mri-dot{background:var(--green);}
+.monitor-rule-item.operations .mri-dot{background:var(--lahza-cyan);}
+.mri-text{font-size:12px;font-weight:500;color:var(--text);line-height:1.4;margin-bottom:2px;}
+.mri-meta{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);}
+.empty-msg{padding:20px;text-align:center;font-size:12px;color:var(--text-dim);}
+
+/* ---- RULES VIEW ---- */
+.rules-toolbar{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:18px;
+}
+.agent-tabs{display:flex;gap:4px;}
+.a-tab{
+  display:flex;align-items:center;gap:5px;
+  padding:6px 12px;border-radius:6px;cursor:pointer;
+  font-size:13px;font-weight:500;color:var(--text-dim);
+  border:1px solid transparent;transition:all .15s;user-select:none;
+}
+.a-tab:hover{background:var(--s2);color:var(--text);}
+.a-tab.active.all{background:var(--s2);color:var(--text);border-color:var(--border);}
+.a-tab.active.safety{background:rgba(232,153,35,.1);color:var(--amber);border-color:rgba(232,153,35,.2);}
+.a-tab.active.quality{background:rgba(67,194,138,.1);color:var(--green);border-color:rgba(67,194,138,.2);}
+.a-tab.active.operations{background:rgba(52,182,207,.1);color:var(--lahza-cyan);border-color:rgba(52,182,207,.2);}
+.a-dot{width:6px;height:6px;border-radius:50%;}
+.a-dot.safety{background:var(--amber);}
+.a-dot.quality{background:var(--green);}
+.a-dot.operations{background:var(--lahza-cyan);}
+.btn-primary{
+  display:flex;align-items:center;gap:6px;
+  padding:8px 16px;background:var(--lahza-cyan);
+  color:var(--ink-navy);border:none;border-radius:8px;
+  font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;
+  cursor:pointer;transition:opacity .15s;
+}
+.btn-primary:hover{opacity:.88;}
+.rules-table{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:12px;overflow:hidden;
+}
+.rt-header{
+  display:grid;grid-template-columns:1fr 115px 130px 70px 60px;
+  padding:9px 16px;border-bottom:1px solid var(--border);
+}
+.th{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  letter-spacing:.09em;text-transform:uppercase;color:var(--text-dim);
+}
+.rt-row{
+  display:grid;grid-template-columns:1fr 115px 130px 70px 60px;
+  padding:13px 16px;border-bottom:1px solid var(--border);
+  align-items:center;transition:background .15s;cursor:pointer;
+}
+.rt-row:last-child{border-bottom:none;}
+.rt-row:hover{background:var(--s2);}
+.rt-rule-text{font-size:13px;font-weight:500;padding-right:12px;line-height:1.4;}
+.agent-chip{
+  display:inline-flex;align-items:center;gap:5px;
+  font-family:'IBM Plex Mono',monospace;font-size:9px;
+  padding:3px 8px;border-radius:4px;
+  text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;
+}
+.agent-chip.safety{background:rgba(232,153,35,.12);color:var(--amber);}
+.agent-chip.quality{background:rgba(67,194,138,.12);color:var(--green);}
+.agent-chip.operations{background:rgba(52,182,207,.12);color:var(--lahza-cyan);}
+.rt-cam{font-size:12px;color:var(--text-dim);}
+.rt-status{display:flex;align-items:center;gap:5px;font-size:12px;}
+.st-dot{width:6px;height:6px;border-radius:50%;}
+.st-dot.active{background:var(--green);}
+.rt-count{
+  font-family:'Archivo',sans-serif;font-size:17px;font-weight:800;
+}
+
+/* ---- ALERTS VIEW ---- */
+.alerts-toolbar{display:flex;gap:4px;margin-bottom:18px;}
+.f-tab{
+  padding:5px 12px;border-radius:6px;font-size:12px;
+  font-weight:500;cursor:pointer;color:var(--text-dim);
+  border:1px solid transparent;transition:all .15s;user-select:none;
+}
+.f-tab:hover{background:var(--s2);color:var(--text);}
+.f-tab.active{background:var(--s2);color:var(--text);border-color:var(--border);}
+.f-tab.active.safety{background:rgba(232,153,35,.1);color:var(--amber);border-color:rgba(232,153,35,.2);}
+.f-tab.active.quality{background:rgba(67,194,138,.1);color:var(--green);border-color:rgba(67,194,138,.2);}
+.f-tab.active.operations{background:rgba(52,182,207,.1);color:var(--lahza-cyan);border-color:rgba(52,182,207,.2);}
+.alerts-table{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:12px;overflow:hidden;
+}
+.at-header{
+  display:grid;grid-template-columns:120px 1fr 110px 110px 100px;
+  padding:9px 16px;border-bottom:1px solid var(--border);
+}
+.at-row{
+  display:grid;grid-template-columns:120px 1fr 110px 110px 100px;
+  padding:12px 16px;border-bottom:1px solid var(--border);
+  align-items:center;transition:background .15s;
+}
+.at-row:last-child{border-bottom:none;}
+.at-row:hover{background:var(--s2);}
+.at-time{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-dim);
+}
+.at-text{font-size:13px;font-weight:500;padding-right:12px;}
+.at-cam{font-size:12px;color:var(--text-dim);}
+.at-action{font-size:12px;color:var(--text-dim);}
+
+/* ---- MODAL ---- */
+.modal-overlay{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,.72);z-index:100;
+  align-items:center;justify-content:center;
+}
+.modal-overlay.open{display:flex;}
+.modal{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:16px;padding:26px 28px;
+  width:500px;max-width:95vw;
+}
+.modal-title{
+  font-family:'Archivo',sans-serif;font-size:20px;font-weight:700;
+  margin-bottom:5px;
+}
+.modal-sub{font-size:13px;color:var(--text-dim);margin-bottom:22px;line-height:1.6;}
+.form-grp{margin-bottom:16px;}
+.form-lbl{
+  display:block;font-family:'IBM Plex Mono',monospace;
+  font-size:10px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:7px;
+}
+.form-input{
+  width:100%;background:var(--s2);border:1px solid var(--border);
+  border-radius:8px;padding:10px 13px;
+  font-family:'IBM Plex Sans',sans-serif;font-size:13px;
+  color:var(--text);outline:none;transition:border-color .15s;
+  appearance:none;
+}
+.form-input:focus{border-color:var(--lahza-cyan);}
+.form-input::placeholder{color:var(--text-dim);}
+.agent-selector{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.a-option{
+  padding:12px 8px;border-radius:8px;
+  border:1px solid var(--border);cursor:pointer;
+  transition:all .15s;text-align:center;user-select:none;
+}
+.a-option:hover{border-color:rgba(255,255,255,.15);}
+.a-option.selected.safety{border-color:var(--amber);background:rgba(232,153,35,.07);}
+.a-option.selected.quality{border-color:var(--green);background:rgba(67,194,138,.07);}
+.a-option.selected.operations{border-color:var(--lahza-cyan);background:rgba(52,182,207,.07);}
+.a-option-name{font-size:13px;font-weight:600;margin-top:5px;}
+.safety .a-option-name,.a-option.selected.safety .a-option-name{color:var(--amber);}
+.quality .a-option-name,.a-option.selected.quality .a-option-name{color:var(--green);}
+.operations .a-option-name,.a-option.selected.operations .a-option-name{color:var(--lahza-cyan);}
+.a-option-sub{font-size:11px;color:var(--text-dim);margin-top:2px;}
+.modal-actions{
+  display:flex;gap:10px;justify-content:flex-end;margin-top:22px;
+}
+.btn-ghost{
+  padding:8px 16px;background:transparent;
+  border:1px solid var(--border);border-radius:8px;
+  color:var(--text-dim);font-family:'IBM Plex Sans',sans-serif;
+  font-size:13px;cursor:pointer;transition:all .15s;
+}
+.btn-ghost:hover{border-color:rgba(255,255,255,.2);color:var(--text);}
+
+/* ---- TOASTS ---- */
+.toast-wrap{
+  position:fixed;top:18px;right:18px;z-index:200;
+  display:flex;flex-direction:column;gap:8px;
+}
+.toast{
+  display:flex;align-items:flex-start;gap:11px;
+  padding:13px 14px;border-radius:10px;
+  border:1px solid transparent;min-width:290px;max-width:340px;
+  animation:toastIn .28s ease;cursor:pointer;position:relative;
+  transition:opacity .4s;
+}
+@keyframes toastIn{from{opacity:0;transform:translateX(16px);}to{opacity:1;transform:translateX(0);}}
+.toast.safety{background:rgba(232,153,35,.1);border-color:rgba(232,153,35,.28);}
+.toast.quality{background:rgba(67,194,138,.1);border-color:rgba(67,194,138,.28);}
+.toast.operations{background:rgba(52,182,207,.1);border-color:rgba(52,182,207,.28);}
+.toast-ico{
+  width:30px;height:30px;border-radius:7px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;flex-shrink:0;
+}
+.toast.safety .toast-ico{background:rgba(232,153,35,.18);}
+.toast.quality .toast-ico{background:rgba(67,194,138,.18);}
+.toast.operations .toast-ico{background:rgba(52,182,207,.18);}
+.toast-title{font-weight:600;font-size:12px;margin-bottom:2px;}
+.toast.safety .toast-title{color:var(--amber);}
+.toast.quality .toast-title{color:var(--green);}
+.toast.operations .toast-title{color:var(--lahza-cyan);}
+.toast-msg{font-size:12px;color:var(--text-dim);line-height:1.45;}
+.toast-ts{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;
+  color:var(--text-dim);margin-top:4px;
+}
+.toast-x{
+  position:absolute;top:8px;right:10px;
+  font-size:13px;color:var(--text-dim);cursor:pointer;line-height:1;
+}
+
+/* ---- SCROLLBAR ---- */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.09);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.15);}
+
+/* ---- SECTION HEAD ---- */
+.sec-head{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:10px;
+}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo">
+    <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+      <!-- Viewfinder brackets -->
+      <path d="M3 11V3h8" stroke="#DDE5F0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M31 11V3h-8" stroke="#DDE5F0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M3 23v8h8" stroke="#DDE5F0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M31 23v8h-8" stroke="#DDE5F0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Cyan ring -->
+      <circle cx="17" cy="17" r="7.5" stroke="#34B6CF" stroke-width="1.8"/>
+      <!-- Amber dot -->
+      <circle cx="17" cy="17" r="3" fill="#E89923"/>
+    </svg>
+    <div>
+      <div class="logo-text">LAHZA</div>
+      <div class="logo-arabic">لحظة</div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-item active" data-view="dashboard" onclick="nav('dashboard',this)">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+        <rect x="1" y="1" width="5.5" height="5.5" rx="1" fill="currentColor" opacity=".8"/>
+        <rect x="8.5" y="1" width="5.5" height="5.5" rx="1" fill="currentColor" opacity=".8"/>
+        <rect x="1" y="8.5" width="5.5" height="5.5" rx="1" fill="currentColor" opacity=".8"/>
+        <rect x="8.5" y="8.5" width="5.5" height="5.5" rx="1" fill="currentColor" opacity=".8"/>
+      </svg>
+      Dashboard
+    </div>
+    <div class="nav-item" data-view="monitor" onclick="nav('monitor',this)">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+        <rect x="1" y="2" width="13" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/>
+        <path d="M5.5 13h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="7.5" cy="6.5" r="2" stroke="currentColor" stroke-width="1.4"/>
+      </svg>
+      Live Monitor
+      <span class="live-pill"></span>
+    </div>
+    <div class="nav-item" data-view="rules" onclick="nav('rules',this)">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+        <path d="M2 4h11M2 7.5h7M2 11h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      Rules
+    </div>
+    <div class="nav-item" data-view="alerts" onclick="nav('alerts',this)">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+        <path d="M7.5 1.5A4.5 4.5 0 0112 6v2.5l1.5 2h-12L3 8.5V6A4.5 4.5 0 017.5 1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M6 13a1.5 1.5 0 003 0" stroke="currentColor" stroke-width="1.4"/>
+      </svg>
+      Alerts
+      <span class="nav-badge" id="alertBadge">7</span>
+    </div>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-tagline">
+      An agent on every floor.<br>
+      <a href="https://lahza.ai">lahza.ai</a>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title" id="pageTitle">Dashboard</div>
+    <div class="topbar-right">
+      <div class="live-ind"><span class="live-pill"></span>Live</div>
+      <div class="clock" id="clockEl">09:00:00</div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="view active" id="view-dashboard">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-lbl">Cameras Active</div>
+          <div class="stat-val">4</div>
+          <div class="stat-sub">across 2 sites</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Rules Live</div>
+          <div class="stat-val" id="statRules">9</div>
+          <div class="stat-sub">3 per agent</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Alerts Today</div>
+          <div class="stat-val" id="statAlerts">7</div>
+          <div class="stat-sub">across all agents</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-lbl">Avg. Response</div>
+          <div class="stat-val">4s</div>
+          <div class="stat-sub">time to detect</div>
+        </div>
+      </div>
+
+      <div class="agents-row">
+        <!-- Safety -->
+        <div class="agent-card safety" onclick="nav('monitor',document.querySelector('[data-view=monitor]'))">
+          <div class="agent-hdr">
+            <div class="agent-icon">🦺</div>
+            <span class="agent-status-badge">Active</span>
+          </div>
+          <div class="agent-name">Safety Agent</div>
+          <div class="agent-desc">Catches hazards before they become incidents. PPE, exclusion zones, forklift proximity.</div>
+          <div class="agent-nums">
+            <div><div class="agent-num-val" id="safetyRules">3</div><div class="agent-num-lbl">Rules live</div></div>
+            <div><div class="agent-num-val" id="safetyAlerts">2</div><div class="agent-num-lbl">Alerts today</div></div>
+          </div>
+        </div>
+        <!-- Quality -->
+        <div class="agent-card quality" onclick="nav('monitor',document.querySelector('[data-view=monitor]'))">
+          <div class="agent-hdr">
+            <div class="agent-icon">✅</div>
+            <span class="agent-status-badge">Active</span>
+          </div>
+          <div class="agent-name">Quality Agent</div>
+          <div class="agent-desc">Catches breaches before the audit does. Hairnets, gloves, clean-zone control.</div>
+          <div class="agent-nums">
+            <div><div class="agent-num-val" id="qualityRules">3</div><div class="agent-num-lbl">Rules live</div></div>
+            <div><div class="agent-num-val" id="qualityAlerts">3</div><div class="agent-num-lbl">Alerts today</div></div>
+          </div>
+        </div>
+        <!-- Operations -->
+        <div class="agent-card operations" onclick="nav('monitor',document.querySelector('[data-view=monitor]'))">
+          <div class="agent-hdr">
+            <div class="agent-icon">⚡</div>
+            <span class="agent-status-badge">Active</span>
+          </div>
+          <div class="agent-name">Operations Agent</div>
+          <div class="agent-desc">Turns lost minutes into numbers you can act on. Throughput, idle time, dwell time.</div>
+          <div class="agent-nums">
+            <div><div class="agent-num-val" id="opsRules">3</div><div class="agent-num-lbl">Rules live</div></div>
+            <div><div class="agent-num-val" id="opsAlerts">2</div><div class="agent-num-lbl">Alerts today</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-grid">
+        <div class="card">
+          <div class="card-hdr">
+            <span class="card-title">Recent Alerts</span>
+            <span class="card-link" onclick="nav('alerts',document.querySelector('[data-view=alerts]'))">View all</span>
+          </div>
+          <div class="alert-feed" id="dashFeed"></div>
+        </div>
+        <div class="card">
+          <div class="card-hdr">
+            <span class="card-title">Camera Overview</span>
+            <span class="card-link" onclick="nav('monitor',document.querySelector('[data-view=monitor]'))">Open monitor</span>
+          </div>
+          <div class="cam-grid" id="dashCams"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MONITOR -->
+    <div class="view" id="view-monitor">
+      <div class="monitor-layout">
+        <div class="monitor-left">
+          <div class="main-cam-wrap" id="mainCamWrap">
+            <canvas id="mainCam"></canvas>
+            <div class="cam-hud">
+              <span class="cam-hud-tag" id="mainCamLabel">CAM-01 / Line A</span>
+              <span class="cam-hud-tag" id="mainCamClock">09:00:00</span>
+            </div>
+          </div>
+          <div class="cam-row" id="camRow"></div>
+        </div>
+        <div class="monitor-right">
+          <div class="card">
+            <div class="card-hdr"><span class="card-title">Active Rules</span></div>
+            <div id="monitorRules"></div>
+          </div>
+          <div class="card">
+            <div class="card-hdr"><span class="card-title">Recent Detections</span></div>
+            <div class="alert-feed" id="monitorFeed" style="max-height:180px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RULES -->
+    <div class="view" id="view-rules">
+      <div class="rules-toolbar">
+        <div class="agent-tabs" id="rulesTabs">
+          <div class="a-tab active all" onclick="filterRules('all',this)">All (9)</div>
+          <div class="a-tab" onclick="filterRules('safety',this)"><span class="a-dot safety"></span>Safety (3)</div>
+          <div class="a-tab" onclick="filterRules('quality',this)"><span class="a-dot quality"></span>Quality (3)</div>
+          <div class="a-tab" onclick="filterRules('operations',this)"><span class="a-dot operations"></span>Operations (3)</div>
+        </div>
+        <button class="btn-primary" onclick="openModal()">
+          <svg width="13" height="13" viewBox="0 0 13 13"><path d="M6.5 1v11M1 6.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          Add Rule
+        </button>
+      </div>
+      <div class="rules-table">
+        <div class="rt-header">
+          <span class="th">Rule</span>
+          <span class="th">Agent</span>
+          <span class="th">Camera</span>
+          <span class="th">Status</span>
+          <span class="th">Alerts</span>
+        </div>
+        <div id="rulesBody"></div>
+      </div>
+    </div>
+
+    <!-- ALERTS -->
+    <div class="view" id="view-alerts">
+      <div class="alerts-toolbar" id="alertFilterBar">
+        <div class="f-tab active" onclick="filterAlerts('all',this)">All</div>
+        <div class="f-tab" onclick="filterAlerts('safety',this)">Safety</div>
+        <div class="f-tab" onclick="filterAlerts('quality',this)">Quality</div>
+        <div class="f-tab" onclick="filterAlerts('operations',this)">Operations</div>
+      </div>
+      <div class="alerts-table">
+        <div class="at-header">
+          <span class="th">Time</span>
+          <span class="th">Rule Triggered</span>
+          <span class="th">Agent</span>
+          <span class="th">Camera</span>
+          <span class="th">Action</span>
+        </div>
+        <div id="alertsBody"></div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<!-- ADD RULE MODAL -->
+<div class="modal-overlay" id="addRuleModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-title">Add New Rule</div>
+    <div class="modal-sub">Describe what to watch for in plain language. Lahza compiles it into a live monitor.</div>
+
+    <div class="form-grp">
+      <label class="form-lbl">What should Lahza watch for?</label>
+      <input id="ruleInput" class="form-input" type="text"
+        placeholder="e.g. Alert me if anyone on the line is not wearing a hairnet" />
+    </div>
+
+    <div class="form-grp">
+      <label class="form-lbl">Which agent handles this?</label>
+      <div class="agent-selector">
+        <div class="a-option safety selected" onclick="pickAgent('safety',this)">
+          <div style="font-size:19px">🦺</div>
+          <div class="a-option-name">Safety</div>
+          <div class="a-option-sub">Hazards, PPE, zones</div>
+        </div>
+        <div class="a-option quality" onclick="pickAgent('quality',this)">
+          <div style="font-size:19px">✅</div>
+          <div class="a-option-name">Quality</div>
+          <div class="a-option-sub">Hygiene, audits</div>
+        </div>
+        <div class="a-option operations" onclick="pickAgent('operations',this)">
+          <div style="font-size:19px">⚡</div>
+          <div class="a-option-name">Operations</div>
+          <div class="a-option-sub">Throughput, downtime</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-grp">
+      <label class="form-lbl">Camera</label>
+      <select class="form-input" id="ruleCam" style="cursor:pointer">
+        <option value="cam1">CAM-01 — Line A</option>
+        <option value="cam2">CAM-02 — Dock B</option>
+        <option value="cam3">CAM-03 — QC Station</option>
+        <option value="cam4">CAM-04 — Packing Line</option>
+      </select>
+    </div>
+
+    <div class="form-grp">
+      <label class="form-lbl">Action when triggered</label>
+      <select class="form-input" id="ruleAction" style="cursor:pointer">
+        <option>Alert with clip</option>
+        <option>Alarm only</option>
+        <option>Alert + pause line</option>
+      </select>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="activateRule()">Activate Rule</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+// =============================================
+// DATA
+// =============================================
+const CAMERAS = [
+  {id:'cam1', lbl:'CAM-01', sub:'Line A'},
+  {id:'cam2', lbl:'CAM-02', sub:'Dock B'},
+  {id:'cam3', lbl:'CAM-03', sub:'QC Station'},
+  {id:'cam4', lbl:'CAM-04', sub:'Packing Line'},
+];
+
+const RULES = [
+  {id:'r1', text:'Alert if anyone enters the loading dock without a hi-vis vest', agent:'safety', cam:'cam2', alertsToday:2},
+  {id:'r2', text:'Flag a forklift within 2 meters of a person in Zone A', agent:'safety', cam:'cam1', alertsToday:0},
+  {id:'r3', text:'Alert if someone enters the restricted area without clearance', agent:'safety', cam:'cam3', alertsToday:0},
+  {id:'r4', text:'Alert if anyone on the packaging line is not wearing a hairnet', agent:'quality', cam:'cam4', alertsToday:3},
+  {id:'r5', text:'Flag a worker handling product without gloves on Line A', agent:'quality', cam:'cam1', alertsToday:0},
+  {id:'r6', text:'Alert if anyone enters the clean zone without a coat and hairnet', agent:'quality', cam:'cam3', alertsToday:0},
+  {id:'r7', text:'Tell me if Line A stops for more than 30 seconds', agent:'operations', cam:'cam1', alertsToday:2},
+  {id:'r8', text:'Flag when a dock turnaround runs over 15 minutes', agent:'operations', cam:'cam2', alertsToday:0},
+  {id:'r9', text:'Alert if a workstation is unstaffed during the shift', agent:'operations', cam:'cam4', alertsToday:0},
+];
+
+let ALERTS = [
+  {time:'08:47:12', text:'Worker without hairnet — Packing Line', agent:'quality', cam:'CAM-04', action:'Alert sent', isNew:false},
+  {time:'08:39:05', text:'Line A idle for 38 seconds', agent:'operations', cam:'CAM-01', action:'Alert sent', isNew:false},
+  {time:'08:31:22', text:'Worker without hairnet — Packing Line', agent:'quality', cam:'CAM-04', action:'Alert sent', isNew:false},
+  {time:'08:24:44', text:'No hi-vis vest — Dock B entry', agent:'safety', cam:'CAM-02', action:'Alert sent', isNew:false},
+  {time:'08:17:09', text:'Line A idle for 45 seconds', agent:'operations', cam:'CAM-01', action:'Alert sent', isNew:false},
+  {time:'08:10:33', text:'Worker without hairnet — Packing Line', agent:'quality', cam:'CAM-04', action:'Alert sent', isNew:false},
+  {time:'08:03:51', text:'No hi-vis vest — Dock B entry', agent:'safety', cam:'CAM-02', action:'Alert sent', isNew:false},
+];
+
+const SCENARIOS = [
+  {agent:'quality', cam:'CAM-04', text:'Worker without hairnet — Packing Line', action:'Alert sent', icon:'✅', boxLabel:'Missing hairnet  92%', boxColor:'#43C28A'},
+  {agent:'safety', cam:'CAM-01', text:'Forklift within 2m of worker — Zone A', action:'Alarm triggered', icon:'🦺', boxLabel:'Proximity warning  89%', boxColor:'#E89923'},
+  {agent:'operations', cam:'CAM-01', text:'Line A idle for 34 seconds', action:'Alert sent', icon:'⚡', boxLabel:'Line stopped  95%', boxColor:'#34B6CF'},
+  {agent:'quality', cam:'CAM-03', text:'Clean zone entry — no coat or hairnet', action:'Alert sent', icon:'✅', boxLabel:'Hygiene breach  91%', boxColor:'#43C28A'},
+  {agent:'safety', cam:'CAM-02', text:'No hi-vis vest — Dock B entry', action:'Alert sent', icon:'🦺', boxLabel:'Missing hi-vis  87%', boxColor:'#E89923'},
+];
+
+let selectedAgent = 'safety';
+let currentView = 'dashboard';
+let selectedCamIdx = 0;
+let rulesFilter = 'all';
+let alertsFilter = 'all';
+let scenarioIdx = 0;
+
+// Detection state for main canvas
+let mainDetection = null;
+
+// =============================================
+// HELPERS
+// =============================================
+function agentColor(a){
+  return {safety:'#E89923', quality:'#43C28A', operations:'#34B6CF'}[a]||'#fff';
+}
+function agentLabel(a){
+  return {safety:'Safety', quality:'Quality', operations:'Operations'}[a]||a;
+}
+function timeStr(){
+  return new Date().toLocaleTimeString('en-GB',{hour12:false});
+}
+function camLabel(id){
+  const c = CAMERAS.find(x=>x.id===id);
+  return c ? c.lbl+' / '+c.sub : id;
+}
+
+// =============================================
+// NAVIGATION
+// =============================================
+function nav(viewId, el){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+viewId).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelector('[data-view="'+viewId+'"]').classList.add('active');
+  const titles={dashboard:'Dashboard',monitor:'Live Monitor',rules:'Rules',alerts:'Alert History'};
+  document.getElementById('pageTitle').textContent = titles[viewId];
+  currentView = viewId;
+  if(viewId==='monitor'){buildMonitor();}
+  if(viewId==='rules'){renderRules();}
+  if(viewId==='alerts'){renderAlerts();}
+}
+
+// =============================================
+// CANVAS
+// =============================================
+// Worker layouts per camera index
+const WORKERS = [
+  [{x:.14,y:.36,w:.10,h:.36},{x:.31,y:.40,w:.09,h:.32},{x:.60,y:.38,w:.10,h:.34}],
+  [{x:.20,y:.44,w:.12,h:.38},{x:.54,y:.40,w:.11,h:.36}],
+  [{x:.22,y:.36,w:.10,h:.32},{x:.52,y:.38,w:.10,h:.34},{x:.72,y:.42,w:.09,h:.30}],
+  [{x:.10,y:.40,w:.10,h:.34},{x:.27,y:.38,w:.10,h:.32},{x:.52,y:.41,w:.10,h:.35},{x:.70,y:.39,w:.09,h:.33}],
+];
+
+function drawScene(ctx, W, H, camIdx, isMain){
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  ctx.fillStyle='#060c16';
+  ctx.fillRect(0,0,W,H);
+
+  // Grid lines
+  ctx.strokeStyle='rgba(255,255,255,0.025)';
+  ctx.lineWidth=1;
+  for(let x=0;x<W;x+=W/10){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=H/6){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  // Zone A (amber dashed)
+  ctx.strokeStyle='rgba(232,153,35,0.18)';
+  ctx.lineWidth=isMain?1.5:1;
+  ctx.setLineDash(isMain?[10,7]:[6,5]);
+  ctx.strokeRect(W*.08, H*.28, W*.36, H*.58);
+  ctx.setLineDash([]);
+  if(isMain){
+    ctx.fillStyle='rgba(232,153,35,0.55)';
+    ctx.font='10px "IBM Plex Mono",monospace';
+    ctx.fillText('ZONE A', W*.08+7, H*.28+14);
+  }
+
+  // Zone B (cyan dashed)
+  ctx.strokeStyle='rgba(52,182,207,0.18)';
+  ctx.lineWidth=isMain?1.5:1;
+  ctx.setLineDash(isMain?[10,7]:[6,5]);
+  ctx.strokeRect(W*.54, H*.22, W*.38, H*.62);
+  ctx.setLineDash([]);
+  if(isMain){
+    ctx.fillStyle='rgba(52,182,207,0.55)';
+    ctx.font='10px "IBM Plex Mono",monospace';
+    ctx.fillText('ZONE B', W*.54+7, H*.22+14);
+  }
+
+  // Workers
+  const workers = WORKERS[camIdx]||WORKERS[0];
+  workers.forEach(w=>{
+    const wx=w.x*W, wy=w.y*H, ww=w.w*W, wh=w.h*H;
+    // Shadow
+    ctx.fillStyle='rgba(0,0,0,.35)';
+    ctx.beginPath();
+    ctx.ellipse(wx+ww/2, wy+wh+4, ww*.38, 4, 0, 0, Math.PI*2);
+    ctx.fill();
+    // Body
+    ctx.fillStyle='#1e2d3d';
+    ctx.fillRect(wx, wy+wh*.25, ww, wh*.75);
+    // Head
+    ctx.beginPath();
+    ctx.arc(wx+ww/2, wy+wh*.15, ww*.33, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // Detection box (main canvas only)
+  if(isMain && mainDetection){
+    const d = mainDetection;
+    const dw = workers[0].w*W, dh = workers[0].h*H;
+    const dx = workers[0].x*W, dy = workers[0].y*H;
+    const margin = 8;
+    const bx=dx-margin, by=dy-margin, bw=dw+margin*2, bh=dh+margin*2;
+    const cs = isMain?16:9;
+
+    ctx.shadowColor = d.color;
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = d.color;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(bx+cs,by);ctx.lineTo(bx,by);ctx.lineTo(bx,by+cs);
+    ctx.moveTo(bx+bw-cs,by);ctx.lineTo(bx+bw,by);ctx.lineTo(bx+bw,by+cs);
+    ctx.moveTo(bx,by+bh-cs);ctx.lineTo(bx,by+bh);ctx.lineTo(bx+cs,by+bh);
+    ctx.moveTo(bx+bw-cs,by+bh);ctx.lineTo(bx+bw,by+bh);ctx.lineTo(bx+bw,by+bh-cs);
+    ctx.stroke();
+    ctx.shadowBlur=0;
+
+    ctx.fillStyle = d.color+'18';
+    ctx.fillRect(bx,by,bw,bh);
+
+    ctx.fillStyle = d.color;
+    ctx.font='bold 11px "IBM Plex Mono",monospace';
+    const lw = ctx.measureText(d.label).width + 12;
+    ctx.fillRect(bx, by-20, lw, 20);
+    ctx.fillStyle='#000';
+    ctx.fillText(d.label, bx+6, by-6);
+  }
+
+  // Scan line
+  const sy = ((Date.now()/9)%H);
+  const sg = ctx.createLinearGradient(0,sy-50,0,sy+50);
+  sg.addColorStop(0,'transparent');
+  sg.addColorStop(.5,'rgba(52,182,207,0.03)');
+  sg.addColorStop(1,'transparent');
+  ctx.fillStyle=sg;
+  ctx.fillRect(0,0,W,H);
+}
+
+// Canvas registry: element -> {camIdx, isMain}
+const camCanvases = new Map();
+
+function startCanvas(canvas, camIdx, isMain){
+  if(!canvas) return;
+  camCanvases.set(canvas, {camIdx, isMain});
+  const ctx = canvas.getContext('2d');
+  function loop(){
+    drawScene(ctx, canvas.width, canvas.height, camIdx, isMain);
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// =============================================
+// DASHBOARD BUILD
+// =============================================
+function buildDashboard(){
+  // Camera thumbs
+  const dashCams = document.getElementById('dashCams');
+  dashCams.innerHTML = '';
+  CAMERAS.forEach((cam,i)=>{
+    const wrap = document.createElement('div');
+    wrap.className='cam-thumb';
+    wrap.onclick = ()=>{ selectedCamIdx=i; nav('monitor',document.querySelector('[data-view=monitor]')); };
+    const canvas = document.createElement('canvas');
+    canvas.width=320; canvas.height=180;
+    wrap.appendChild(canvas);
+    const lbl = document.createElement('div');
+    lbl.className='cam-lbl';
+    lbl.textContent=cam.lbl+' / '+cam.sub;
+    wrap.appendChild(lbl);
+    const live = document.createElement('div');
+    live.className='cam-live-tag';
+    live.innerHTML='<span class="live-pill"></span>LIVE';
+    wrap.appendChild(live);
+    dashCams.appendChild(wrap);
+    startCanvas(canvas, i, false);
+  });
+}
+
+// =============================================
+// MONITOR BUILD
+// =============================================
+function buildMonitor(){
+  // Main canvas
+  const mainCanvas = document.getElementById('mainCam');
+  if(mainCanvas){
+    const wrap = document.getElementById('mainCamWrap');
+    mainCanvas.width = wrap.offsetWidth||1280;
+    mainCanvas.height = wrap.offsetHeight||660;
+    startCanvas(mainCanvas, selectedCamIdx, true);
+    document.getElementById('mainCamLabel').textContent = CAMERAS[selectedCamIdx].lbl+' / '+CAMERAS[selectedCamIdx].sub;
+  }
+
+  // Camera row
+  const row = document.getElementById('camRow');
+  row.innerHTML='';
+  CAMERAS.forEach((cam,i)=>{
+    const wrap=document.createElement('div');
+    wrap.className='cam-mini'+(i===selectedCamIdx?' selected':'');
+    wrap.onclick=()=>selectCam(i);
+    const canvas=document.createElement('canvas');
+    canvas.width=320;canvas.height=180;
+    wrap.appendChild(canvas);
+    const miniLbl=document.createElement('div');
+    miniLbl.className='cam-mini-lbl';
+    miniLbl.textContent=cam.lbl+' / '+cam.sub;
+    wrap.appendChild(miniLbl);
+    row.appendChild(wrap);
+    startCanvas(canvas, i, false);
+  });
+
+  renderMonitorRules();
+  renderMonitorFeed();
+}
+
+function selectCam(idx){
+  selectedCamIdx=idx;
+  document.querySelectorAll('.cam-mini').forEach((el,i)=>el.classList.toggle('selected',i===idx));
+  document.getElementById('mainCamLabel').textContent = CAMERAS[idx].lbl+' / '+CAMERAS[idx].sub;
+  mainDetection=null;
+  // Restart main canvas with new cam
+  const mainCanvas=document.getElementById('mainCam');
+  if(mainCanvas) startCanvas(mainCanvas, idx, true);
+  renderMonitorRules();
+  renderMonitorFeed();
+}
+
+// =============================================
+// RENDER FUNCTIONS
+// =============================================
+function renderDashFeed(){
+  const feed = document.getElementById('dashFeed');
+  if(!feed) return;
+  feed.innerHTML = ALERTS.slice(0,8).map((a,i)=>`
+    <div class="alert-item ${a.agent}${a.isNew?' new-alert':''}">
+      <div class="alert-dot"></div>
+      <div class="alert-body">
+        <div class="alert-text">${a.text}</div>
+        <div class="alert-meta">${a.time} &middot; ${a.cam}</div>
+      </div>
+      <span class="alert-tag">${agentLabel(a.agent)}</span>
+    </div>
+  `).join('');
+}
+
+function renderMonitorRules(){
+  const el=document.getElementById('monitorRules');
+  if(!el) return;
+  const camId=CAMERAS[selectedCamIdx].id;
+  const items=RULES.filter(r=>r.cam===camId);
+  el.innerHTML = items.length ? items.map(r=>`
+    <div class="monitor-rule-item ${r.agent}">
+      <div class="mri-dot"></div>
+      <div>
+        <div class="mri-text">${r.text}</div>
+        <div class="mri-meta">${r.alertsToday} alert${r.alertsToday!==1?'s':''} today</div>
+      </div>
+    </div>
+  `).join('') : '<div class="empty-msg">No rules for this camera.</div>';
+}
+
+function renderMonitorFeed(){
+  const el=document.getElementById('monitorFeed');
+  if(!el) return;
+  const camLbl=CAMERAS[selectedCamIdx].lbl;
+  const items=ALERTS.filter(a=>a.cam===camLbl).slice(0,5);
+  el.innerHTML = items.length ? items.map(a=>`
+    <div class="alert-item ${a.agent}">
+      <div class="alert-dot"></div>
+      <div class="alert-body">
+        <div class="alert-text">${a.text}</div>
+        <div class="alert-meta">${a.time}</div>
+      </div>
+    </div>
+  `).join('') : '<div class="empty-msg">No detections yet.</div>';
+}
+
+function renderRules(){
+  const body=document.getElementById('rulesBody');
+  if(!body) return;
+  const list = rulesFilter==='all'?RULES:RULES.filter(r=>r.agent===rulesFilter);
+  body.innerHTML = list.map(r=>`
+    <div class="rt-row">
+      <span class="rt-rule-text">${r.text}</span>
+      <span><span class="agent-chip ${r.agent}"><span style="width:5px;height:5px;border-radius:50%;background:${agentColor(r.agent)};display:inline-block;"></span>${agentLabel(r.agent)}</span></span>
+      <span class="rt-cam">${camLabel(r.cam)}</span>
+      <span class="rt-status"><span class="st-dot active"></span>Active</span>
+      <span class="rt-count" style="color:${agentColor(r.agent)}">${r.alertsToday}</span>
+    </div>
+  `).join('');
+}
+
+function renderAlerts(){
+  const body=document.getElementById('alertsBody');
+  if(!body) return;
+  const list = alertsFilter==='all'?ALERTS:ALERTS.filter(a=>a.agent===alertsFilter);
+  body.innerHTML = list.map(a=>`
+    <div class="at-row">
+      <span class="at-time">${a.time}</span>
+      <span class="at-text">${a.text}</span>
+      <span><span class="agent-chip ${a.agent}">${agentLabel(a.agent)}</span></span>
+      <span class="at-cam">${a.cam}</span>
+      <span class="at-action">${a.action}</span>
+    </div>
+  `).join('');
+}
+
+// =============================================
+// FILTERS
+// =============================================
+function filterRules(agent, el){
+  rulesFilter=agent;
+  document.querySelectorAll('.a-tab').forEach(t=>{t.className='a-tab';});
+  el.className=`a-tab active ${agent}`;
+  renderRules();
+}
+
+function filterAlerts(agent, el){
+  alertsFilter=agent;
+  document.querySelectorAll('.f-tab').forEach(t=>{t.className='f-tab';});
+  el.className=`f-tab active${agent!=='all'?' '+agent:''}`;
+  renderAlerts();
+}
+
+// =============================================
+// MODAL
+// =============================================
+function openModal(){
+  document.getElementById('addRuleModal').classList.add('open');
+  document.getElementById('ruleInput').focus();
+}
+function closeModal(){
+  document.getElementById('addRuleModal').classList.remove('open');
+  document.getElementById('ruleInput').value='';
+}
+function pickAgent(agent, el){
+  selectedAgent=agent;
+  document.querySelectorAll('.a-option').forEach(o=>{
+    const cls = o.className.match(/(safety|quality|operations)/)?.[1]||'';
+    o.className='a-option '+cls;
+  });
+  el.classList.add('selected');
+}
+function activateRule(){
+  const text=document.getElementById('ruleInput').value.trim();
+  if(!text){
+    const inp=document.getElementById('ruleInput');
+    inp.style.borderColor='var(--amber)';
+    setTimeout(()=>inp.style.borderColor='',1500);
+    return;
+  }
+  const camId=document.getElementById('ruleCam').value;
+  const action=document.getElementById('ruleAction').value;
+  const cam=CAMERAS.find(c=>c.id===camId);
+
+  RULES.unshift({id:'r'+Date.now(),text,agent:selectedAgent,cam:camId,alertsToday:0});
+  updateCounts();
+  closeModal();
+
+  toast({agent:selectedAgent,icon:{safety:'🦺',quality:'✅',operations:'⚡'}[selectedAgent],
+    title:'Rule Activated',msg:`"${text.length>52?text.slice(0,52)+'...':text}"`});
+
+  // Trigger a demo detection 4s later
+  setTimeout(()=>{
+    fireAlert({agent:selectedAgent,cam:cam.lbl,text:text.length>60?text.slice(0,60)+'...':text,
+      action,icon:{safety:'🦺',quality:'✅',operations:'⚡'}[selectedAgent],
+      boxLabel:agentLabel(selectedAgent)+' alert  --',boxColor:agentColor(selectedAgent)});
+  },4000);
+
+  if(currentView==='rules') renderRules();
+}
+
+// =============================================
+// ALERT TRIGGER
+// =============================================
+function fireAlert(s){
+  const now=timeStr();
+  const entry={time:now,text:s.text,agent:s.agent,cam:s.cam,action:s.action||'Alert sent',isNew:true};
+  ALERTS.unshift(entry);
+  updateCounts();
+  renderDashFeed();
+  if(currentView==='alerts') renderAlerts();
+  if(currentView==='monitor'){renderMonitorFeed();}
+  toast({agent:s.agent,icon:s.icon,title:agentLabel(s.agent)+' Alert',msg:s.text+' — '+s.cam});
+  // Show detection box on main cam
+  mainDetection={color:s.boxColor||agentColor(s.agent),label:s.boxLabel||s.text};
+  setTimeout(()=>{ mainDetection=null; }, 8000);
+  setTimeout(()=>{ entry.isNew=false; },2500);
+}
+
+function updateCounts(){
+  const total=ALERTS.length;
+  document.getElementById('statAlerts').textContent=total;
+  document.getElementById('alertBadge').textContent=ALERTS.filter(a=>a.isNew).length||total;
+  document.getElementById('safetyAlerts').textContent=ALERTS.filter(a=>a.agent==='safety').length;
+  document.getElementById('qualityAlerts').textContent=ALERTS.filter(a=>a.agent==='quality').length;
+  document.getElementById('opsAlerts').textContent=ALERTS.filter(a=>a.agent==='operations').length;
+  document.getElementById('safetyRules').textContent=RULES.filter(r=>r.agent==='safety').length;
+  document.getElementById('qualityRules').textContent=RULES.filter(r=>r.agent==='quality').length;
+  document.getElementById('opsRules').textContent=RULES.filter(r=>r.agent==='operations').length;
+  document.getElementById('statRules').textContent=RULES.length;
+}
+
+// =============================================
+// TOASTS
+// =============================================
+function toast(o){
+  const wrap=document.getElementById('toastWrap');
+  const el=document.createElement('div');
+  el.className=`toast ${o.agent}`;
+  el.innerHTML=`
+    <div class="toast-ico">${o.icon||'!'}</div>
+    <div style="flex:1">
+      <div class="toast-title">${o.title}</div>
+      <div class="toast-msg">${o.msg}</div>
+      <div class="toast-ts">${timeStr()}</div>
+    </div>
+    <div class="toast-x" onclick="this.parentElement.remove()">&#x2715;</div>
+  `;
+  el.onclick=()=>el.remove();
+  wrap.appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';setTimeout(()=>el.remove(),450);},6000);
+}
+
+// =============================================
+// CLOCK
+// =============================================
+setInterval(()=>{
+  const t=timeStr();
+  document.getElementById('clockEl').textContent=t;
+  const mc=document.getElementById('mainCamClock');
+  if(mc) mc.textContent=t;
+},1000);
+
+// =============================================
+// AUTO DEMO
+// =============================================
+setTimeout(()=>{
+  const s=SCENARIOS[scenarioIdx++%SCENARIOS.length];
+  fireAlert(s);
+},6000);
+setInterval(()=>{
+  const s=SCENARIOS[scenarioIdx++%SCENARIOS.length];
+  fireAlert(s);
+},20000);
+
+// =============================================
+// INIT
+// =============================================
+document.addEventListener('DOMContentLoaded',()=>{
+  buildDashboard();
+  renderDashFeed();
+  renderRules();
+  renderAlerts();
+});
+</script>
+</body>
+</html>
